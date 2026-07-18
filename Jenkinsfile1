@@ -1,0 +1,65 @@
+pipeline {
+    agent any
+
+    environment {
+        IMAGE = "vivekkulkarni521/react-app:v3"
+    }
+
+    stages {
+
+        stage('Clone') {
+            steps {
+                git branch: 'main',
+                url: 'https://github.com/Vivekkulkarni521/React-app.git'
+            }
+        }
+
+        stage('Install') {
+            steps {
+                sh 'npm install'
+            }
+        }
+
+        stage('Build React') {
+            steps {
+                sh 'npm run build'
+            }
+        }
+
+        stage('Docker Build') {
+            steps {
+                sh 'docker build -t $IMAGE .'
+            }
+        }
+
+        stage('Docker Push') {
+            steps {
+                sh 'docker push $IMAGE'
+            }
+        }
+
+        stage('Deploy Docker Swarm') {
+            steps {
+                sh '''
+                if docker service ls | grep -q react-app
+                then
+                    docker service update --image $IMAGE react-app
+                else
+                    docker service create \
+                    --name react-app \
+                    --replicas 3 \
+                    -p 8082:80 \
+                    $IMAGE
+                fi
+                '''
+            }
+        }
+
+        stage('Verify') {
+            steps {
+                sh 'docker service ls'
+                sh 'docker service ps react-app'
+            }
+        }
+    }
+}
